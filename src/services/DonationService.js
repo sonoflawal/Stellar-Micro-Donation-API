@@ -1502,6 +1502,19 @@ class DonationService {
       ledger: reverseResult.ledger
     });
 
+    // Determine actual network fee paid for the refund transaction
+    const networkFeeDeducted = reverseResult.fee !== undefined
+      ? reverseResult.fee
+      : (reverseResult.feePaid !== undefined ? reverseResult.feePaid : (reverseResult.networkFeeDeducted !== undefined ? reverseResult.networkFeeDeducted : 0));
+
+    // Calculate/reconcile original analytics fee
+    const analyticsFeeRefunded = donation.analyticsFee !== undefined
+      ? donation.analyticsFee
+      : (donation.feeCalculation?.analyticsFee || 0);
+    const analyticsFeePercentage = donation.analyticsFeePercentage !== undefined
+      ? donation.analyticsFeePercentage
+      : (donation.feeCalculation?.analyticsFeePercentage || 0);
+
     // Record refund in database
     const refundRecord = await Database.run(
       `INSERT INTO refunds (
@@ -1526,7 +1539,7 @@ class DonationService {
       refundedAt: new Date().toISOString()
     });
 
-    // Log refund in audit trail
+    // Log refund in audit trail with fee reconciliation data
     await AuditLogService.log({
       category: AuditLogService.CATEGORY.FINANCIAL_OPERATION,
       action: AuditLogService.ACTION.DONATION_CREATED, // Reusing for refund tracking
@@ -1540,6 +1553,8 @@ class DonationService {
         originalDonationId: donationId,
         refundId: refundRecord.id,
         amount: donation.amount,
+        networkFeeDeducted,
+        analyticsFeeRefunded,
         reason,
         reverseTxId: reverseResult.transactionId,
         originalTxId: donation.stellarTxId
@@ -1550,7 +1565,9 @@ class DonationService {
       requestId,
       donationId,
       refundId: refundRecord.id,
-      reverseTxId: reverseResult.transactionId
+      reverseTxId: reverseResult.transactionId,
+      networkFeeDeducted,
+      analyticsFeeRefunded
     });
 
     return {
@@ -1559,6 +1576,15 @@ class DonationService {
       reverseTxId: reverseResult.transactionId,
       reverseLedger: reverseResult.ledger,
       amount: donation.amount,
+      networkFeeDeducted,
+      analyticsFeeRefunded,
+      feeReconciliation: {
+        analyticsFee: analyticsFeeRefunded,
+        analyticsFeePercentage,
+        networkFeeDeducted,
+        reconciled: true,
+        policy: 'full_refund_inclusive_of_analytics_fee'
+      },
       reason,
       refundedAt: new Date().toISOString(),
       status: 'pending'

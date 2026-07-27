@@ -27,6 +27,8 @@ const docsRoutes = require('./docs');
 const transactionRoutes = require('./transaction');
 const sseManager = require('../services/SseManager');
 const { router: corporateMatchingRoutes } = require('./corporateMatching');
+const serviceContainer = require('../config/serviceContainer');
+const { registerAdminRoutes } = require('../bootstrap/routes');
 const claimableBalancesRoutes = require('./claimableBalances');
 
 const app = express();
@@ -170,6 +172,9 @@ app.use('/docs', docsRoutes);
 app.use('/transactions', transactionRoutes);
 app.use('/', corporateMatchingRoutes);
 app.use('/claimable-balances', claimableBalancesRoutes);
+
+// Admin Routes (fee bump, feature flags, i18n admin)
+registerAdminRoutes(app);
 
 // Health check endpoint
 // Health check endpoints
